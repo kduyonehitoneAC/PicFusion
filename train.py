@@ -46,9 +46,11 @@ def extract_edges_from_image(img_path):
                 bottom_edge_rot = np.rot90(bottom_edge, k=1, axes=(0,1))
                 top_edge_rot = np.rot90(top_edge, k=1, axes=(0,1))
                 edges.append(("B-T", bottom_edge_rot, top_edge_rot, 1))
-    # Negative pairs (random)
-    for _ in range(len(edges)):
-        a, b = random.sample(patches, 2)
+    # Never use a true right-hand neighbor as a horizontal negative.
+    negatives = [(i, j) for i in range(len(patches)) for j in range(len(patches))
+                 if i != j and not (j == i + 1 and i // COLS == j // COLS)]
+    for i, j in random.sample(negatives, len(edges)):
+        a, b = patches[i], patches[j]
         left_edge = a[:, -EDGE_STRIP:, :]
         right_edge = b[:, :EDGE_STRIP, :]
         edges.append(("NEG", left_edge, right_edge, 0))
