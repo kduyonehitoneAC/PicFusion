@@ -7,8 +7,10 @@ PicFusion chia ảnh 600 × 360 pixel thành 15 mảnh (3 hàng × 5 cột). M�
 Chạy các lệnh từ thư mục gốc của repo trong môi trường Python của bạn.
 
 ```bash
-python -m pip install numpy Pillow tqdm torch matplotlib
+python -m pip install -r requirements.txt
 ```
+
+Nếu chạy thêm `train_puzzle_evaluator.py`, cài `python -m pip install -r requirements-evaluator.txt`.
 
 ## Chuẩn bị ảnh
 
