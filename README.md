@@ -24,10 +24,4 @@ Nếu chạy thêm `train_puzzle_evaluator.py`, cài `python -m pip install -r r
 
 ## Tạo thêm ảnh xáo trộn (tùy chọn)
 
-Trong [shuffe.py](shuffe.py), đặt `INPUT_DIR = "./train_data"` và `OUTPUT_DIR = "./shuffled"` để các lần chạy sau không đọc lại ảnh vừa tạo.
-
-```bash
-python shuffe.py
-```
-
-Với mỗi ảnh đầu vào, script lưu một bản gốc và 10 bản xáo trộn theo cấu hình mặc định. Có thể thay đổi số bản bằng `NUM_SHUFFLES`.
+Chạy `python shuffe.py --seed 42 --count 10` để tạo 10 biến thể và một bản gốc cho mỗi ảnh trong `train_data/`. Kết quả nằm trong `shuffled/`. Dùng `--input` và `--output` nếu cần đổi thư mục.
