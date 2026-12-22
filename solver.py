@@ -38,7 +38,6 @@ EDGE_STRIP = EDGE_STRIP     # from train import
 
 # ---------- helper: edge descriptor wrapper -----------
 def edge_descriptor_for_side(patch, side='left'):
-    H, W, _ = patch.shape
     if side == 'left':
         strip = patch[:, :EDGE_STRIP, :]
     elif side == 'right':
@@ -49,6 +48,9 @@ def edge_descriptor_for_side(patch, side='left'):
         strip = patch[-EDGE_STRIP:, :, :]
     else:
         raise ValueError(side)
+    # Match the bottom/top edge convention in train.extract_edges_from_image.
+    if side in ("top", "bottom"):
+        strip = np.rot90(strip, k=1, axes=(0, 1))
     t = torch.tensor(strip.transpose(2,0,1).copy(), dtype=torch.float32).unsqueeze(0).to(DEVICE)
     with torch.no_grad():
         desc = model(t).cpu().numpy().flatten()
