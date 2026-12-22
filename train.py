@@ -1,4 +1,5 @@
-# train_edge_cnn.py
+import argparse
+from pathlib import Path
 import os, glob, random
 import numpy as np
 from PIL import Image
@@ -59,7 +60,7 @@ def extract_edges_from_image(img_path):
 
 class EdgePairDataset(Dataset):
     def __init__(self, image_dir):
-        all_paths = glob.glob(os.path.join(image_dir, "*.jpg")) + glob.glob(os.path.join(image_dir, "*.png"))
+        all_paths = sorted(glob.glob(os.path.join(image_dir, "*.jpg")) + glob.glob(os.path.join(image_dir, "*.png")))
         all_edges = []
         for p in tqdm(all_paths, desc="Building edge pairs"):
             all_edges.extend(extract_edges_from_image(p))
@@ -108,8 +109,17 @@ def contrastive_loss(e1, e2, label, margin=1.0):
     return loss
 
 # ===== TRAIN =====
-def train_model():
-    ds = EdgePairDataset(IMAGE_DIR)
+def train_model(image_dir=IMAGE_DIR, epochs=EPOCHS, checkpoint="edge_cnn_best.pth", seed=None):
+    if epochs < 1:
+        raise ValueError("Epochs must be positive")
+    if seed is not None:
+        random.seed(seed)
+        torch.manual_seed(seed)
+    ds = EdgePairDataset(image_dir)
+    if not len(ds):
+        raise ValueError(f"No .jpg or .png images in {image_dir}")
+    checkpoint = Path(checkpoint)
+    checkpoint.parent.mkdir(parents=True, exist_ok=True)
     val_size = int(0.1 * len(ds))
     train_ds, val_ds = random_split(ds, [len(ds)-val_size, val_size])
     train_loader = DataLoader(train_ds, batch_size=BATCH_SIZE, shuffle=True)
@@ -118,8 +128,8 @@ def train_model():
     model = EdgeCNN().to(DEVICE)
     opt = torch.optim.Adam(model.parameters(), lr=LR)
 
-    best_val = 9999
-    for epoch in range(1, EPOCHS+1):
+    best_val = float('inf')
+    for epoch in range(1, epochs+1):
         model.train()
         tloss = 0
         for e1, e2, label in tqdm(train_loader, desc=f"Epoch {epoch}"):
@@ -145,8 +155,17 @@ def train_model():
 
         if vloss < best_val:
             best_val = vloss
-            torch.save(model.state_dict(), "edge_cnn_best.pth")
-            print("✅ Saved best model")
+            torch.save(model.state_dict(), checkpoint)
+            print(f"Saved best model to {checkpoint}")
 
 if __name__ == "__main__":
-    train_model()
+    parser = argparse.ArgumentParser(description="Train EdgeCNN on intact images")
+    parser.add_argument("--input", default=IMAGE_DIR)
+    parser.add_argument("--epochs", type=int, default=EPOCHS)
+    parser.add_argument("--checkpoint", default="edge_cnn_best.pth")
+    parser.add_argument("--seed", type=int)
+    args = parser.parse_args()
+    try:
+        train_model(args.input, args.epochs, args.checkpoint, args.seed)
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
