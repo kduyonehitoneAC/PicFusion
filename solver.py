@@ -1,7 +1,5 @@
-# jigsaw_edge_graph_solver_improved.py
-# Requirements: numpy, PIL, matplotlib, torch
-# Run: python jigsaw_edge_graph_solver_improved.py
-
+import argparse
+from pathlib import Path
 import os
 import glob
 import time
@@ -285,7 +283,7 @@ def greedy_select_center_candidates(all_indices, comp_dict, center_size=9, max_c
     return candidates
 
 # ---------- solve full 3x5 with center-beam + splits + local refinement ----------
-def solve_full_puzzle(image_path, rows=ROWS, cols=COLS, verbose=True):
+def solve_full_puzzle(image_path, rows=ROWS, cols=COLS, verbose=True, max_candidates=MAX_CANDIDATES):
     t0 = time.time()
     img = Image.open(image_path).convert('RGB').resize((IMAGE_WIDTH, IMAGE_HEIGHT))
     img_array = np.array(img)/255.0
@@ -304,7 +302,7 @@ def solve_full_puzzle(image_path, rows=ROWS, cols=COLS, verbose=True):
 
     # choose center candidates
     center_size = 9
-    candidates = greedy_select_center_candidates(all_indices, comp_dict, center_size=center_size, max_candidates=MAX_CANDIDATES)
+    candidates = greedy_select_center_candidates(all_indices, comp_dict, center_size=center_size, max_candidates=max_candidates)
     if verbose:
         print(f"Generated {len(candidates)} center candidate sets (heuristic). Center beam={CENTER_BEAM}")
 
@@ -444,19 +442,47 @@ def visualize_solution(original_path, arranged_img, mapping):
     axes[1].imshow(arranged_img); axes[1].set_title("Reconstructed (best)"); axes[1].axis('off')
     plt.show()
 
-# ========== MAIN ==========
-if __name__ == '__main__':
+def main():
+    parser = argparse.ArgumentParser(description="Reconstruct a 3 x 5 puzzle")
+    parser.add_argument("--image", type=Path, help="Input image instead of a random sample")
+    parser.add_argument("--checkpoint", type=Path, default=Path("edge_cnn_best.pth"))
+    parser.add_argument("--output", type=Path, help="Save the reconstruction instead of showing it")
+    parser.add_argument("--seed", type=int)
+    parser.add_argument("--candidates", type=int, default=MAX_CANDIDATES)
+    args = parser.parse_args()
+    if not 1 <= args.candidates <= math.comb(NUM_PIECES, 9):
+        parser.error("Choose between 1 and 5005 center candidates")
+    if args.seed is not None:
+        random.seed(args.seed)
+    image = args.image
+    if image is None:
+        paths = sorted(Path(IMAGE_DIR).glob("*.jpg")) + sorted(Path(IMAGE_DIR).glob("*.png"))
+        if not paths:
+            parser.error(f"No images in {IMAGE_DIR}. Specify --image")
+        image = random.choice(paths)
+    if not image.is_file() or not args.checkpoint.is_file():
+        parser.error("Check the --image and --checkpoint file paths")
+    if args.output and args.output.resolve() in {image.resolve(), args.checkpoint.resolve()}:
+        parser.error("Choose a separate output file")
+
+    global model, DEVICE
     DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = EdgeCNN().to(DEVICE)
-    model.load_state_dict(torch.load("edge_cnn_best.pth", map_location=DEVICE))
+    model.load_state_dict(torch.load(args.checkpoint, map_location=DEVICE, weights_only=True))
     model.eval()
-    all_paths = glob.glob(os.path.join(IMAGE_DIR, '*.jpg')) + glob.glob(os.path.join(IMAGE_DIR, '*.png'))
-    if not all_paths:
-        raise ValueError(f"No images in {IMAGE_DIR}")
-    test_image = random.choice(all_paths)
-    print("Solving image:", test_image)
-    arranged_img, mapping, details = solve_full_puzzle(test_image)
-    if arranged_img is not None:
-        print("Mapping (pos->piece index):", mapping)
-        print("Details:", details)
-        visualize_solution(test_image, arranged_img, mapping)
+    print("Solving image:", image)
+    arranged, mapping, details = solve_full_puzzle(image, max_candidates=args.candidates)
+    if arranged is None:
+        raise SystemExit(1)
+    print("Mapping (pos->piece index):", mapping)
+    print("Details:", details)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        pixels = np.rint(arranged.clip(0, 1) * 255).astype(np.uint8)
+        Image.fromarray(pixels).save(args.output)
+    else:
+        visualize_solution(image, arranged, mapping)
+
+
+if __name__ == "__main__":
+    main()
