@@ -14,17 +14,7 @@ Nếu chạy thêm `train_puzzle_evaluator.py`, cài `python -m pip install -r r
 
 ## Chuẩn bị ảnh
 
-**Hãy tách thư mục đầu vào và đầu ra trước khi chạy.** Theo mặc định, `process_img.py` đọc và ghi vào cùng thư mục `./` với cùng tên tệp, nên có thể ghi đè ảnh gốc.
-
-1. Tạo thư mục `raw/` và đặt các ảnh huấn luyện nguyên vẹn (`.jpg` hoặc `.png`) trực tiếp trong đó.
-2. Sửa hai biến ở đầu [process_img.py](process_img.py) như sau.
-
-   ```python
-   ORIGINAL_IMAGE_DIR = "./raw"
-   PROCESSED_IMAGE_DIR = "./train_data"
-   ```
-
-3. Chạy `python process_img.py`. Script sẽ tạo thư mục `train_data/` và lưu ảnh đã đổi kích thước vào đó.
+Đặt ảnh gốc vào `raw/`, sau đó chạy `python process_img.py`. Script lưu ảnh 600 × 360 vào `train_data/`. Dùng `--input` và `--output` để chọn hai thư mục khác nhau.
 
 ## Huấn luyện và ghép ảnh
 
