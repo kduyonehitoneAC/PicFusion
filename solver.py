@@ -7,7 +7,8 @@ import numpy as np
 from PIL import Image
 import matplotlib.pyplot as plt
 from itertools import combinations, permutations
-from train import EdgeCNN, EMBED_DIM, EDGE_STRIP   # your edge CNN
+from train import EdgeCNN, EMBED_DIM
+from edge_strips import EDGE_STRIP, edge_strip
 import heapq
 import math
 import random
@@ -31,24 +32,11 @@ CENTER_BEAM = 200           # beam width for center 3x3 search (lower -> faster)
 TOP_SPLITS = 50             # top splits to try for left/right
 BRANCH_CUT_THRESHOLD = 0.7256
 LOCAL_MAX_ITERS = 2000      # local refinement iterations (swap attempts)
-EDGE_STRIP = EDGE_STRIP     # from train import
 # ==============================
 
 # ---------- helper: edge descriptor wrapper -----------
 def edge_descriptor_for_side(patch, side='left'):
-    if side == 'left':
-        strip = patch[:, :EDGE_STRIP, :]
-    elif side == 'right':
-        strip = patch[:, -EDGE_STRIP:, :]
-    elif side == 'top':
-        strip = patch[:EDGE_STRIP, :, :]
-    elif side == 'bottom':
-        strip = patch[-EDGE_STRIP:, :, :]
-    else:
-        raise ValueError(side)
-    # Match the bottom/top edge convention in train.extract_edges_from_image.
-    if side in ("top", "bottom"):
-        strip = np.rot90(strip, k=1, axes=(0, 1))
+    strip = edge_strip(patch, side)
     t = torch.tensor(strip.transpose(2,0,1).copy(), dtype=torch.float32).unsqueeze(0).to(DEVICE)
     with torch.no_grad():
         desc = model(t).cpu().numpy().flatten()

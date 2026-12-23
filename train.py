@@ -9,11 +9,12 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import Dataset, DataLoader, random_split
 
+from edge_strips import EDGE_STRIP, edge_strip
+
 # ===== CONFIG =====
 ROWS, COLS = 3, 5
 IMAGE_HEIGHT, IMAGE_WIDTH = 360, 600
 PATCH_H, PATCH_W = IMAGE_HEIGHT // ROWS, IMAGE_WIDTH // COLS
-EDGE_STRIP = 8
 EMBED_DIM = 128
 BATCH_SIZE = 64
 EPOCHS = 50
@@ -35,25 +36,20 @@ def extract_edges_from_image(img_path):
             idx = r * COLS + c
             # Right–Left pair (vertical strips)
             if c < COLS - 1:
-                left_edge = patches[idx][:, -EDGE_STRIP:, :]
-                right_edge = patches[idx+1][:, :EDGE_STRIP, :]
-                # cả hai có shape [PATCH_H, EDGE_STRIP, 3] -> [120,8,3]
+                left_edge = edge_strip(patches[idx], "right")
+                right_edge = edge_strip(patches[idx + 1], "left")
                 edges.append(("R-L", left_edge, right_edge, 1))
-            # Bottom–Top pair (horizontal strips) → rotate để cùng hướng
             if r < ROWS - 1:
-                bottom_edge = patches[idx][-EDGE_STRIP:, :, :]
-                top_edge = patches[idx+COLS][:EDGE_STRIP, :, :]
-                # Xoay 90 độ để thành vertical strip [PATCH_W, EDGE_STRIP, 3]
-                bottom_edge_rot = np.rot90(bottom_edge, k=1, axes=(0,1))
-                top_edge_rot = np.rot90(top_edge, k=1, axes=(0,1))
-                edges.append(("B-T", bottom_edge_rot, top_edge_rot, 1))
+                bottom = edge_strip(patches[idx], "bottom")
+                top = edge_strip(patches[idx + COLS], "top")
+                edges.append(("B-T", bottom, top, 1))
     # Never use a true right-hand neighbor as a horizontal negative.
     negatives = [(i, j) for i in range(len(patches)) for j in range(len(patches))
                  if i != j and not (j == i + 1 and i // COLS == j // COLS)]
     for i, j in random.sample(negatives, len(edges)):
         a, b = patches[i], patches[j]
-        left_edge = a[:, -EDGE_STRIP:, :]
-        right_edge = b[:, :EDGE_STRIP, :]
+        left_edge = edge_strip(a, "right")
+        right_edge = edge_strip(b, "left")
         edges.append(("NEG", left_edge, right_edge, 0))
     return edges
 
